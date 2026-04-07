@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RF Sense — Wave-Based Sensing Demo</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: #0a0e17;
+            color: #e0e6f0;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        /* ── Header ── */
+        #header {
+            position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 12px 28px;
+            background: linear-gradient(180deg, rgba(10,14,23,0.97) 80%, rgba(10,14,23,0));
+        }
+        #header h1 {
+            font-size: 20px; font-weight: 700; letter-spacing: 1px;
+            background: linear-gradient(135deg, #00d4ff, #7b61ff);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .tab-bar { display: flex; gap: 4px; }
+        .tab-btn {
+            padding: 8px 22px; border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 8px; background: rgba(255,255,255,0.04);
+            color: #8892a4; cursor: pointer; font-size: 13px; font-weight: 600;
+            transition: all 0.25s;
+        }
+        .tab-btn:hover { background: rgba(255,255,255,0.08); color: #c0c8d8; }
+        .tab-btn.active {
+            background: rgba(0,212,255,0.12); border-color: rgba(0,212,255,0.4);
+            color: #00d4ff;
+        }
+
+        /* ── 3D Canvas ── */
+        #canvas3d {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+        }
+
+        /* ── Side Panel ── */
+        #side-panel {
+            position: fixed; top: 60px; right: 16px; bottom: 16px;
+            width: 320px; z-index: 90;
+            background: rgba(14,18,30,0.92);
+            border: 1px solid rgba(255,255,255,0.07);
+            border-radius: 14px; backdrop-filter: blur(20px);
+            padding: 20px; overflow-y: auto;
+        }
+        #side-panel h2 {
+            font-size: 14px; font-weight: 700; text-transform: uppercase;
+            letter-spacing: 1.5px; color: #5a6a8a; margin-bottom: 14px;
+        }
+        .device-card {
+            display: flex; align-items: center; gap: 12px;
+            padding: 10px 14px; margin-bottom: 8px;
+            background: rgba(255,255,255,0.03); border-radius: 10px;
+            border: 1px solid rgba(255,255,255,0.05);
+            transition: all 0.2s;
+        }
+        .device-card:hover { background: rgba(255,255,255,0.06); }
+        .device-icon { font-size: 22px; }
+        .device-info { flex: 1; }
+        .device-name { font-size: 13px; font-weight: 600; color: #c8d0e0; }
+        .device-meta { font-size: 11px; color: #5a6a8a; margin-top: 2px; }
+        .device-signal {
+            width: 8px; height: 8px; border-radius: 50%;
+            background: #00e676; box-shadow: 0 0 6px #00e676;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(0.7); }
+        }
+
+        /* WiFi Sensing Panel */
+        .wifi-info-card {
+            padding: 14px; margin-bottom: 10px;
+            background: rgba(123,97,255,0.06);
+            border: 1px solid rgba(123,97,255,0.15);
+            border-radius: 10px;
+        }
+        .wifi-info-card h3 { font-size: 12px; color: #7b61ff; margin-bottom: 6px; font-weight: 700; }
+        .wifi-info-card p { font-size: 11px; color: #7a88a8; line-height: 1.5; }
+        .stat-row {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.04);
+        }
+        .stat-label { font-size: 12px; color: #5a6a8a; }
+        .stat-value { font-size: 13px; font-weight: 700; color: #00d4ff; }
+
+        /* ── Bottom Bar ── */
+        #bottom-bar {
+            position: fixed; bottom: 16px; left: 16px; right: 352px;
+            z-index: 90; display: flex; gap: 12px; align-items: center;
+            padding: 12px 20px;
+            background: rgba(14,18,30,0.92);
+            border: 1px solid rgba(255,255,255,0.07);
+            border-radius: 12px; backdrop-filter: blur(20px);
+        }
+        .status-dot {
+            width: 8px; height: 8px; border-radius: 50%;
+            background: #00e676; box-shadow: 0 0 8px rgba(0,230,118,0.5);
+        }
+        .status-text { font-size: 12px; color: #5a6a8a; }
+        .status-text strong { color: #c0c8d8; }
+
+        /* ── CSI Heatmap Overlay ── */
+        #csi-overlay {
+            display: none;
+            position: fixed; bottom: 16px; left: 16px;
+            z-index: 85; width: 280px; height: 200px;
+            background: rgba(14,18,30,0.92);
+            border: 1px solid rgba(123,97,255,0.2);
+            border-radius: 12px; overflow: hidden;
+        }
+        #csi-overlay canvas { width: 100%; height: 100%; }
+        #csi-overlay .overlay-title {
+            position: absolute; top: 8px; left: 12px;
+            font-size: 11px; font-weight: 700; color: #7b61ff;
+            text-transform: uppercase; letter-spacing: 1px;
+        }
+
+        /* Legend */
+        .legend {
+            display: flex; gap: 16px; flex-wrap: wrap;
+            margin-top: 12px; padding-top: 12px;
+            border-top: 1px solid rgba(255,255,255,0.05);
+        }
+        .legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #5a6a8a; }
+        .legend-color { width: 10px; height: 10px; border-radius: 3px; }
+    </style>
+</head>
+<body>
+
+<!-- Header -->
+<div id="header">
+    <h1>RF SENSE</h1>
+    <div class="tab-bar">
+        <button class="tab-btn active" data-mode="doa">📡 DoA Estimation</button>
+        <button class="tab-btn" data-mode="csi">🌊 WiFi CSI Sensing</button>
+        <button class="tab-btn" data-mode="both">⚡ Combined View</button>
+    </div>
+</div>
+
+<!-- 3D Canvas -->
+<canvas id="canvas3d"></canvas>
+
+<!-- Side Panel — populated by JS -->
+<div id="side-panel"></div>
+
+<!-- CSI Amplitude Overlay -->
+<div id="csi-overlay">
+    <span class="overlay-title">CSI Amplitude (Live)</span>
+    <canvas id="csi-chart"></canvas>
+</div>
+
+<!-- Bottom Status Bar -->
+<div id="bottom-bar">
+    <div class="status-dot"></div>
+    <span class="status-text"><strong>LIVE</strong> — Simulation Active</span>
+    <span class="status-text" style="margin-left:auto;" id="fps-counter">60 FPS</span>
+</div>
+
+<!-- Three.js + App -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
